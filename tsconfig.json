@@ -29,7 +29,7 @@
     "paths": {
       "@/*": ["./client/*"],
       "@shared/*": ["./shared/*"]
-    }
+    } 
   },
   "include": [
     "client/**/*",

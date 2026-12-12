@@ -50,13 +50,15 @@ export default function ItemCard({ item, actions }: ItemCardProps) {
         }`}
       />
 
-      {item.photoUrl && (
-        <Link
-          to={`/item/${item.id}`}
-          className="block bg-gray-100"
-          tabIndex={-1}
-          aria-hidden="true"
-        >
+      {/* Every card has an image area, so the feed reads as a grid of items:
+          the cover photo, or a category placeholder when there is none. */}
+      <Link
+        to={`/item/${item.id}`}
+        className="block bg-gray-100"
+        tabIndex={-1}
+        aria-hidden="true"
+      >
+        {item.photoUrl ? (
           <span className="relative block">
             <img
               src={item.photoUrl}
@@ -71,8 +73,21 @@ export default function ItemCard({ item, actions }: ItemCardProps) {
               </span>
             )}
           </span>
-        </Link>
-      )}
+        ) : (
+          <span
+            className={`flex flex-col items-center justify-center gap-1 w-full aspect-[4/3] ${
+              isLost
+                ? "bg-gradient-to-br from-red-50 to-orange-50"
+                : "bg-gradient-to-br from-green-50 to-emerald-50"
+            }`}
+          >
+            <span className="text-5xl" aria-hidden="true">
+              {categoryIcon(item.category)}
+            </span>
+            <span className="text-xs text-gray-400">No photo yet</span>
+          </span>
+        )}
+      </Link>
 
       <div className="p-6 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-3 mb-4">

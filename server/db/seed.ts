@@ -87,6 +87,11 @@ interface SeedItem {
   phone?: string;
 }
 
+/** Sample owners' emails by key — used by scripts/attach-seed-photos.ts. */
+export const SEED_STUDENT_EMAILS = Object.fromEntries(
+  Object.entries(STUDENTS).map(([key, student]) => [key, student.email]),
+) as Record<StudentKey, string>;
+
 export const SEED_ITEMS: SeedItem[] = [
   // Electronics
   {
