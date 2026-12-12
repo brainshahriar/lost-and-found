@@ -6,7 +6,7 @@ services:
     name: nsu-lost-found
     runtime: docker
     plan: free
-    region: singapore # closest Render region to Bangladesh; create Neon in Singapore too
+    region: virginia # same AWS region as the Neon database (aws-us-east-1): a few ms per query
     # /api/ping does not touch the database, so Render's regular health checks
     # don't keep Neon awake (Neon's free compute only runs while it is in use).
     healthCheckPath: /api/ping

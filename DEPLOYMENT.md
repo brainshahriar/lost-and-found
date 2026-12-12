@@ -115,14 +115,16 @@ The health check (`/api/health`) only passes once the database answers, so a wro
 
 **Neon (database)**
 
-1. Sign up at **neon.com** → create a project. Region: **AWS Asia Pacific
-   (Singapore)**, the closest to Bangladesh and the same region as Render's.
+1. Sign up at **neon.com** → create a project. Put Render in the **same region**
+   as the database: this project's Neon database is in **AWS US East (N. Virginia)**,
+   so `render.yaml` uses Render's **Virginia** region. (A page makes several
+   queries; app and database an ocean apart would add ~230 ms to each one.)
 2. **Connect** → copy the connection string. It ends in `?sslmode=require` — keep that.
 
 **Render (app — frontend and API together)**
 
 1. **render.com** → sign in with GitHub → **New** → **Blueprint** → pick this repo.
-   Render reads `render.yaml`: a free Docker web service in Singapore.
+   Render reads `render.yaml`: a free Docker web service in Virginia, next to the database.
 2. Fill in the values it asks for: `DATABASE_URL` (the Neon string), `ADMIN_EMAIL`,
    `ADMIN_PASSWORD`, and `APP_URL` (your `https://<name>.onrender.com` address —
    you can set it after the first deploy). `JWT_SECRET` is generated for you.

@@ -84,6 +84,21 @@ See [`.env.example`](.env.example) for every variable. The essentials:
 | `VITE_GOOGLE_CLIENT_ID`                           | Enables Google Sign-In; blank disables it               |
 | `BREVO_API_KEY` or `RESEND_API_KEY`, `EMAIL_FROM` | Optional email notifications                            |
 
+## Neon (hosted PostgreSQL)
+
+This repo is linked to the Neon project **lost-and-found** (`neon init`):
+
+- `.neon` — which Neon org / project / branch this folder uses (git-ignored)
+- `neon.ts` — Neon's project config (no Neon services enabled; the app uses
+  plain PostgreSQL through `DATABASE_URL`)
+- `.env` — `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED`
+  were written by `neon init`. The comment above them shows how to switch back to
+  the local Docker database.
+
+`npm test` always uses `TEST_DATABASE_URL` (local Docker), never Neon. The demo
+admin (`admin@northsouth.edu`) is only ever created on a local database; on Neon,
+set `ADMIN_EMAIL` / `ADMIN_PASSWORD` to create your admin account.
+
 ## Deployment
 
 Runs for free on **Railway** (app + database) or **Render + Neon**, using the

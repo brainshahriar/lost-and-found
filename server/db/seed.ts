@@ -6,7 +6,13 @@ import { decideMatchAsOwner, runMatchesForItem } from "../lib/match-service";
 import { notify } from "../lib/notifications";
 import { logAdminAction } from "./admin-repo";
 import { insertItem, replaceItemPhotos } from "./items-repo";
-import { execute, query, queryOne, withTransaction } from "./postgres";
+import {
+  execute,
+  isLocalDatabase,
+  query,
+  queryOne,
+  withTransaction,
+} from "./postgres";
 import { countUsers, insertUser, type UserRow } from "./users-repo";
 
 /**
@@ -736,7 +742,11 @@ export async function seedDatabase(): Promise<void> {
   if ((await countUsers()) > 0) return;
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
-  const withDemoAdmin = process.env.NODE_ENV !== "production";
+  // The demo admin's password is published in the README, so it is created only
+  // on a local database — never on a hosted one (Neon, Railway…), even when a
+  // developer runs `npm run dev` against it.
+  const withDemoAdmin =
+    process.env.NODE_ENV !== "production" && isLocalDatabase();
   const adminHash = withDemoAdmin
     ? await bcrypt.hash(DEMO_ADMIN_PASSWORD, 10)
     : "";

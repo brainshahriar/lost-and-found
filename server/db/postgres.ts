@@ -39,7 +39,9 @@ export function timestamptzToIso(value: string): string {
   if (!match) return value; // 'infinity' and other specials pass through
   const [, day, time, fraction = "", offsetHours, offsetMinutes = "00"] = match;
   const millis = (fraction + "000").slice(0, 3);
-  const date = new Date(`${day}T${time}.${millis}${offsetHours}:${offsetMinutes}`);
+  const date = new Date(
+    `${day}T${time}.${millis}${offsetHours}:${offsetMinutes}`,
+  );
   return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }
 types.setTypeParser(types.builtins.TIMESTAMPTZ, timestamptzToIso);
@@ -62,13 +64,34 @@ function sslOption(): pg.PoolConfig["ssl"] {
  * DATABASE_SSL is set explicitly the URL parameter is removed to let it win.
  */
 function connectionStringFor(url: string): string {
-  if (!sslOption()) return url;
   try {
     const parsed = new URL(url);
-    parsed.searchParams.delete("sslmode");
+    if (sslOption()) {
+      parsed.searchParams.delete("sslmode");
+    } else if (parsed.searchParams.get("sslmode") === "require") {
+      // Hosted providers (Neon) hand out ?sslmode=require. node-postgres already
+      // treats that as verify-full — encrypted AND certificate-checked — but
+      // warns that the meaning will weaken in its next major version. Saying
+      // verify-full explicitly keeps the strict check and a quiet log.
+      parsed.searchParams.set("sslmode", "verify-full");
+    }
     return parsed.toString();
   } catch {
     return url;
+  }
+}
+
+/**
+ * True when DATABASE_URL points at this machine or the docker-compose `db`
+ * service. Used to keep demo-only shortcuts (the demo admin with a published
+ * password) off hosted databases such as Neon, whatever NODE_ENV says.
+ */
+export function isLocalDatabase(): boolean {
+  try {
+    const host = new URL(process.env.DATABASE_URL ?? "").hostname;
+    return ["localhost", "127.0.0.1", "::1", "[::1]", "db"].includes(host);
+  } catch {
+    return false;
   }
 }
 

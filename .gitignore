@@ -32,3 +32,4 @@ dist-ssr
 
 # Local data folder (the database itself runs in Docker / on the host)
 data/
+.neon
