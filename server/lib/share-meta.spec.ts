@@ -21,7 +21,7 @@ const item: ItemRecord = {
   reportedByName: "Someone",
   createdAt: "2026-12-01T10:00:00.000Z",
   updatedAt: "2026-12-01T10:00:00.000Z",
-  contactEmail: "private@nsu.edu",
+  contactEmail: "private@northsouth.edu",
   photos: [{ id: "p1", url: "/api/photos/p1" }],
   photoUrl: "/api/photos/p1",
 };
@@ -33,7 +33,7 @@ describe("share previews", () => {
     expect(meta.url).toBe(`https://lost.example.org/item/${item.id}`);
     expect(meta.imageUrl).toBe("https://lost.example.org/api/photos/p1");
     expect(meta.description).toContain("Is it yours?");
-    expect(JSON.stringify(meta)).not.toContain("private@nsu.edu");
+    expect(JSON.stringify(meta)).not.toContain("private@northsouth.edu");
   });
 
   it("replaces the default tags and escapes the report's text", () => {

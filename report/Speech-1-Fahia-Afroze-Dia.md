@@ -72,7 +72,7 @@ Now Mohaiminul will explain our plan for 499B.
 | **Pace** | Slow down on the numbers — twenty-five pairs, three matches, zero false alarms. |
 | **Pause** | After "never find each other", and after "zero false alarms". |
 | **Pointing** | Slide 3 is your strongest slide. Point at the 69% badge and at the reason chips. |
-| **Live demo** | `http://localhost:8080` · sign in `demo@nsu.edu` / `demo1234` · go to Dashboard. |
+| **Live demo** | `http://localhost:8080` · sign in `demo@northsouth.edu` / `demo1234` · go to Dashboard. |
 | **Handover** | End clearly, then step aside. |
 
 ## Likely questions

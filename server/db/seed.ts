@@ -26,7 +26,7 @@ import { countUsers, insertUser, type UserRow } from "./users-repo";
  */
 
 export const DEMO_PASSWORD = "demo1234";
-export const DEMO_ADMIN_EMAIL = "admin@nsu.edu";
+export const DEMO_ADMIN_EMAIL = "admin@northsouth.edu";
 export const DEMO_ADMIN_PASSWORD = "admin1234";
 
 const HOUR = 3_600_000;
@@ -50,26 +50,62 @@ const STUDENTS: Record<
   StudentKey,
   { email: string; name: string; joinedDaysAgo: number }
 > = {
-  demo: { email: "demo@nsu.edu", name: "Demo User", joinedDaysAgo: 40 },
+  demo: { email: "demo@northsouth.edu", name: "Demo User", joinedDaysAgo: 40 },
   safal: {
-    email: "safal@nsu.edu",
+    email: "safal@northsouth.edu",
     name: "Mohaiminul Safal",
     joinedDaysAgo: 38,
   },
-  nabila: { email: "nabila@nsu.edu", name: "Nabila Rahman", joinedDaysAgo: 36 },
-  tanvir: { email: "tanvir@nsu.edu", name: "Tanvir Ahmed", joinedDaysAgo: 33 },
+  nabila: {
+    email: "nabila@northsouth.edu",
+    name: "Nabila Rahman",
+    joinedDaysAgo: 36,
+  },
+  tanvir: {
+    email: "tanvir@northsouth.edu",
+    name: "Tanvir Ahmed",
+    joinedDaysAgo: 33,
+  },
   farhana: {
-    email: "farhana@nsu.edu",
+    email: "farhana@northsouth.edu",
     name: "Farhana Akter",
     joinedDaysAgo: 31,
   },
-  rafiq: { email: "rafiq@nsu.edu", name: "Rafiqul Islam", joinedDaysAgo: 29 },
-  sadia: { email: "sadia@nsu.edu", name: "Sadia Chowdhury", joinedDaysAgo: 27 },
-  arif: { email: "arif@nsu.edu", name: "Arif Hossain", joinedDaysAgo: 24 },
-  nusrat: { email: "nusrat@nsu.edu", name: "Nusrat Jahan", joinedDaysAgo: 20 },
-  imran: { email: "imran@nsu.edu", name: "Imran Kabir", joinedDaysAgo: 18 },
-  tasnim: { email: "tasnim@nsu.edu", name: "Tasnim Haque", joinedDaysAgo: 16 },
-  rakib: { email: "rakib@nsu.edu", name: "Rakibul Hasan", joinedDaysAgo: 5 },
+  rafiq: {
+    email: "rafiq@northsouth.edu",
+    name: "Rafiqul Islam",
+    joinedDaysAgo: 29,
+  },
+  sadia: {
+    email: "sadia@northsouth.edu",
+    name: "Sadia Chowdhury",
+    joinedDaysAgo: 27,
+  },
+  arif: {
+    email: "arif@northsouth.edu",
+    name: "Arif Hossain",
+    joinedDaysAgo: 24,
+  },
+  nusrat: {
+    email: "nusrat@northsouth.edu",
+    name: "Nusrat Jahan",
+    joinedDaysAgo: 20,
+  },
+  imran: {
+    email: "imran@northsouth.edu",
+    name: "Imran Kabir",
+    joinedDaysAgo: 18,
+  },
+  tasnim: {
+    email: "tasnim@northsouth.edu",
+    name: "Tasnim Haque",
+    joinedDaysAgo: 16,
+  },
+  rakib: {
+    email: "rakib@northsouth.edu",
+    name: "Rakibul Hasan",
+    joinedDaysAgo: 5,
+  },
 };
 
 interface SeedItem {
@@ -782,7 +818,7 @@ export async function seedDatabase(): Promise<void> {
 
     // A suspended account, so the admin pages show one.
     const spammer = await insertUser({
-      email: "fake.seller@nsu.edu",
+      email: "fake.seller@northsouth.edu",
       fullName: "Fake Seller",
       passwordHash,
     });
@@ -906,7 +942,7 @@ export async function seedDatabase(): Promise<void> {
         action: "user.update",
         targetType: "user",
         targetId: spammer.id,
-        summary: "fake.seller@nsu.edu suspended",
+        summary: "fake.seller@northsouth.edu suspended",
         details: {
           reason: "Posted fake 'found phone' reports asking for payment",
         },

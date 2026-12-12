@@ -81,7 +81,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   async function makeStudent(
     name: string,
   ): Promise<{ id: string; email: string; token: string }> {
-    const email = `${name}@test.nsu.edu`;
+    const email = `${name}@test.northsouth.edu`;
     const row = await insertUser({
       email,
       fullName: name,
@@ -184,7 +184,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("scores the seeded wallet and ID-card pairs exactly as before", async () => {
-    const token = await login("demo@nsu.edu", "demo1234");
+    const token = await login("demo@northsouth.edu", "demo1234");
     const { body } = await api("GET", "/api/matches", { token });
     const byTitle = (title: string) =>
       body.matches.find(
@@ -202,7 +202,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("gives seeded students a backdated notification history", async () => {
-    const token = await login("demo@nsu.edu", "demo1234");
+    const token = await login("demo@northsouth.edu", "demo1234");
     const { body } = await api("GET", "/api/notifications?pageSize=50", {
       token,
     });
@@ -235,9 +235,9 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
     const guest = await api("GET", "/api/items?limit=1");
     expect(guest.body.items[0].contactEmail).toBeUndefined();
 
-    const token = await login("nabila@nsu.edu", "demo1234");
+    const token = await login("nabila@northsouth.edu", "demo1234");
     const member = await api("GET", "/api/items?limit=1", { token });
-    expect(member.body.items[0].contactEmail).toMatch(/@nsu\.edu$/);
+    expect(member.body.items[0].contactEmail).toMatch(/@northsouth\.edu$/);
   });
 
   it("answers 404, not 500, for a malformed id", async () => {
@@ -251,12 +251,16 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
     expect(bad.status).toBe(400);
 
     const short = await api("POST", "/api/auth/register", {
-      body: { email: "someone@nsu.edu", password: "123", fullName: "X" },
+      body: { email: "someone@northsouth.edu", password: "123", fullName: "X" },
     });
     expect(short.status).toBe(400);
 
     const taken = await api("POST", "/api/auth/register", {
-      body: { email: "demo@nsu.edu", password: "secret12", fullName: "X" },
+      body: {
+        email: "demo@northsouth.edu",
+        password: "secret12",
+        fullName: "X",
+      },
     });
     expect(taken.status).toBe(409);
   });
@@ -347,7 +351,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   // ─── Admin dashboard ───────────────────────────────────────
 
   it("keeps the admin API closed to students and guests", async () => {
-    const student = await login("demo@nsu.edu", "demo1234");
+    const student = await login("demo@northsouth.edu", "demo1234");
     expect(
       (await api("GET", "/api/admin/overview", { token: student })).status,
     ).toBe(403);
@@ -355,7 +359,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("serves overview statistics to an admin", async () => {
-    const token = await login("admin@nsu.edu", "admin1234");
+    const token = await login("admin@northsouth.edu", "admin1234");
     const { status, body } = await api("GET", "/api/admin/overview", { token });
     expect(status).toBe(200);
     expect(body.users.admins).toBe(1);
@@ -368,7 +372,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("suspends an account immediately, and reactivates it", async () => {
-    const adminToken = await login("admin@nsu.edu", "admin1234");
+    const adminToken = await login("admin@northsouth.edu", "admin1234");
     const target = await makeStudent("suspendme");
 
     const suspend = await api("PATCH", `/api/admin/users/${target.id}`, {
@@ -397,7 +401,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("never lets the last admin be demoted, suspended or deleted", async () => {
-    const adminToken = await login("admin@nsu.edu", "admin1234");
+    const adminToken = await login("admin@northsouth.edu", "admin1234");
     const me = (await api("GET", "/api/auth/me", { token: adminToken })).body
       .user;
 
@@ -427,7 +431,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("reverses a confirmed match and reopens both reports", async () => {
-    const adminToken = await login("admin@nsu.edu", "admin1234");
+    const adminToken = await login("admin@northsouth.edu", "admin1234");
     const confirmed = await api("GET", "/api/admin/matches?status=confirmed", {
       token: adminToken,
     });
@@ -447,7 +451,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("moderates reports and records every change in the audit log", async () => {
-    const adminToken = await login("admin@nsu.edu", "admin1234");
+    const adminToken = await login("admin@northsouth.edu", "admin1234");
     const spammer = await makeStudent("spammer");
     const spam = await report(spammer.token, {
       type: "found",
@@ -472,7 +476,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("exports matches as CSV with spreadsheet formulas neutralised", async () => {
-    const adminToken = await login("admin@nsu.edu", "admin1234");
+    const adminToken = await login("admin@northsouth.edu", "admin1234");
     const owner = await makeStudent("csv");
     const finder = await makeStudent("csvfinder");
     const trick = {
@@ -694,7 +698,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
     for (let attempt = 0; attempt < 16; attempt++) {
       last = (
         await api("POST", "/api/auth/login", {
-          body: { email: "victim@nsu.edu", password: `guess${attempt}` },
+          body: { email: "victim@northsouth.edu", password: `guess${attempt}` },
         })
       ).status;
     }
@@ -703,7 +707,7 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   });
 
   it("signs out a deleted account's still-valid token", async () => {
-    const adminToken = await login("admin@nsu.edu", "admin1234");
+    const adminToken = await login("admin@northsouth.edu", "admin1234");
     const doomed = await makeStudent("doomed");
     expect(
       (

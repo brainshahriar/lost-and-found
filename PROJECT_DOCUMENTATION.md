@@ -287,7 +287,7 @@ order: 12 students join, 38 reports are filed (most with real photos from
 students confirm or reject them through the real decision code, and every step sends
 the real notifications. Each step is then back-dated, so the dashboards and the
 notification bells look lived-in. It all runs in one transaction. Turn it off with
-`SEED_DEMO_DATA=false`. Outside production a demo admin (`admin@nsu.edu` /
+`SEED_DEMO_DATA=false`. Outside production a demo admin (`admin@northsouth.edu` /
 `admin1234`) is added.
 
 ---
@@ -626,8 +626,8 @@ npm run db:up        # PostgreSQL 17 in Docker on localhost:5432
 npm run dev          # http://localhost:8080
 ```
 
-Demo accounts: `demo@nsu.edu` (and 11 other students) with password `demo1234`;
-`admin@nsu.edu` / `admin1234` (development only).
+Demo accounts: `demo@northsouth.edu` (and 11 other students) with password `demo1234`;
+`admin@northsouth.edu` / `admin1234` (development only).
 
 **Viewing the data:** `docker compose exec db psql -U lostfound -d lostfound`, or any
 PostgreSQL GUI pointed at `localhost:5432` (database, user and password `lostfound`).

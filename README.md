@@ -21,10 +21,10 @@ npm run dev          # http://localhost:8080
 The schema and a month of sample data are created automatically on the first
 request.
 
-| Account         | Password    | Role                                                                           |
-| --------------- | ----------- | ------------------------------------------------------------------------------ |
-| `demo@nsu.edu`  | `demo1234`  | Student (plus 11 more sample students, e.g. `safal@nsu.edu`, `nabila@nsu.edu`) |
-| `admin@nsu.edu` | `admin1234` | Admin — open **Admin** from the account menu (not created in production)       |
+| Account                | Password    | Role                                                                                         |
+| ---------------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| `demo@northsouth.edu`  | `demo1234`  | Student (plus 11 more sample students, e.g. `safal@northsouth.edu`, `nabila@northsouth.edu`) |
+| `admin@northsouth.edu` | `admin1234` | Admin — open **Admin** from the account menu (not created in production)                     |
 
 ## Features
 

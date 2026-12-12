@@ -11,8 +11,8 @@ import {
 describe("isValidEmail", () => {
   it("accepts ordinary campus and personal addresses", () => {
     for (const email of [
-      "demo@nsu.edu",
-      "safal@nsu.edu",
+      "demo@northsouth.edu",
+      "safal@northsouth.edu",
       "shahriar.mehedi@bjitgroup.com",
       "student+lostfound@northsouth.edu",
       "a_b-c%d@sub.domain.co.uk",
@@ -28,20 +28,20 @@ describe("isValidEmail", () => {
       "   ",
       "student",
       "student@",
-      "@nsu.edu",
+      "@northsouth.edu",
       "student@nsu", // no TLD
       "a@b", // no TLD
       "student@nsu.e", // one-letter TLD
-      "student@@nsu.edu",
-      "student @nsu.edu", // space
-      "stu dent@nsu.edu",
+      "student@@northsouth.edu",
+      "student @northsouth.edu", // space
+      "stu dent@northsouth.edu",
       "student@nsu..edu", // consecutive dots
-      "student..name@nsu.edu",
-      ".student@nsu.edu", // leading dot in local part
-      "student.@nsu.edu", // trailing dot in local part
-      "student@.nsu.edu",
-      "student@nsu.edu.", // trailing dot
-      "<script>@nsu.edu",
+      "student..name@northsouth.edu",
+      ".student@northsouth.edu", // leading dot in local part
+      "student.@northsouth.edu", // trailing dot in local part
+      "student@.northsouth.edu",
+      "student@northsouth.edu.", // trailing dot
+      "<script>@northsouth.edu",
       "student@nsu,edu",
     ]) {
       expect(isValidEmail(email), email).toBe(false);
@@ -49,19 +49,19 @@ describe("isValidEmail", () => {
   });
 
   it("tolerates surrounding whitespace, matching how the API normalises input", () => {
-    expect(isValidEmail("  demo@nsu.edu  ")).toBe(true);
+    expect(isValidEmail("  demo@northsouth.edu  ")).toBe(true);
   });
 
   it("enforces the RFC length caps", () => {
-    expect(isValidEmail(`${"a".repeat(64)}@nsu.edu`)).toBe(true);
-    expect(isValidEmail(`${"a".repeat(65)}@nsu.edu`)).toBe(false);
-    expect(isValidEmail(`${"a".repeat(250)}@nsu.edu`)).toBe(false);
+    expect(isValidEmail(`${"a".repeat(64)}@northsouth.edu`)).toBe(true);
+    expect(isValidEmail(`${"a".repeat(65)}@northsouth.edu`)).toBe(false);
+    expect(isValidEmail(`${"a".repeat(250)}@northsouth.edu`)).toBe(false);
   });
 });
 
 describe("emailDomain", () => {
   it("extracts and lowercases the domain", () => {
-    expect(emailDomain("Student@NSU.edu")).toBe("nsu.edu");
+    expect(emailDomain("Student@NorthSouth.edu")).toBe("northsouth.edu");
     expect(emailDomain("  a@Gmail.com  ")).toBe("gmail.com");
   });
 
@@ -84,7 +84,7 @@ describe("requiresGoogleSignIn", () => {
 
   it("leaves every other domain on the password path", () => {
     for (const email of [
-      "student@nsu.edu",
+      "student@northsouth.edu",
       "student@northsouth.edu",
       "person@outlook.com",
       "person@yahoo.com",

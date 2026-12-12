@@ -24,7 +24,7 @@ export default function Login() {
       return;
     }
     if (!isValidEmail(email)) {
-      setError("Please enter a valid email address, e.g. you@nsu.edu");
+      setError("Please enter a valid email address, e.g. you@northsouth.edu");
       return;
     }
     if (!password) {

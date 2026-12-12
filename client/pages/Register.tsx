@@ -36,7 +36,7 @@ export default function Register() {
     if (!email.trim()) return "Email is required";
     // Same checks the API runs, so the two can never disagree.
     if (!isValidEmail(email))
-      return "Please enter a valid email address, e.g. you@nsu.edu";
+      return "Please enter a valid email address, e.g. you@northsouth.edu";
     if (googleEnabled && requiresGoogleSignIn(email))
       return GOOGLE_REQUIRED_MESSAGE;
     if (password.length < 6) return "Password must be at least 6 characters";
