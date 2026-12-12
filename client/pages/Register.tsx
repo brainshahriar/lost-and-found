@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { useAuth } from "@/context/AuthContext";
+import { landingPathFor, useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import {
@@ -59,7 +59,7 @@ export default function Register() {
 
       const result = await register(email, password, fullName);
       if (result.success) {
-        navigate("/dashboard");
+        navigate(landingPathFor(result.user));
       } else {
         setError(result.error ?? "Email already registered or invalid input");
       }
@@ -76,7 +76,7 @@ export default function Register() {
 
       const result = await loginWithGoogle(credential);
       if (result.success) {
-        navigate("/dashboard");
+        navigate(landingPathFor(result.user));
       } else {
         setError(result.error ?? "Google Sign-In failed");
       }

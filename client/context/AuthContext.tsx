@@ -12,6 +12,13 @@ export type User = UserRecord;
 export interface AuthActionResult {
   success: boolean;
   error?: string;
+  /** The account that just signed in, on success. */
+  user?: User;
+}
+
+/** Where to go after signing in: admins to the admin dashboard, students to theirs. */
+export function landingPathFor(user?: User | null): string {
+  return user?.role === "admin" ? "/admin" : "/dashboard";
 }
 
 export interface AuthContextType {
@@ -106,7 +113,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       setToken(data.token);
       setCurrentUser(data.user);
 
-      return { success: true };
+      return { success: true, user: data.user };
     } catch (_error) {
       return { success: false, error: "Unable to login right now" };
     }
@@ -145,7 +152,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       setToken(data.token);
       setCurrentUser(data.user);
 
-      return { success: true };
+      return { success: true, user: data.user };
     } catch (_error) {
       return { success: false, error: "Unable to register right now" };
     }
@@ -176,7 +183,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
       setToken(data.token);
       setCurrentUser(data.user);
 
-      return { success: true };
+      return { success: true, user: data.user };
     } catch (_error) {
       return {
         success: false,

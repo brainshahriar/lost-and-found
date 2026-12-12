@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { useAuth } from "@/context/AuthContext";
+import { landingPathFor, useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 import { isValidEmail } from "@shared/api";
@@ -38,7 +38,7 @@ export default function Login() {
 
       const result = await login(email, password);
       if (result.success) {
-        navigate("/dashboard");
+        navigate(landingPathFor(result.user));
       } else {
         setError(result.error ?? "Invalid email or password");
       }
@@ -55,7 +55,7 @@ export default function Login() {
 
       const result = await loginWithGoogle(credential);
       if (result.success) {
-        navigate("/dashboard");
+        navigate(landingPathFor(result.user));
       } else {
         setError(result.error ?? "Google Sign-In failed");
       }
