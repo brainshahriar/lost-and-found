@@ -7,6 +7,10 @@ needed to arrange the handover. Admins run the portal from a backend dashboard.
 
 React + Express (Node.js) + PostgreSQL, all TypeScript.
 
+**Live demo:** <https://nsu-lost-found.onrender.com> (free hosting: the first visit
+after a quiet spell takes about a minute while the server wakes up). Sample student
+login: `demo@northsouth.edu` / `demo1234`.
+
 ## Quick start
 
 Requires **Node 22+** and **Docker** (for the local PostgreSQL).
