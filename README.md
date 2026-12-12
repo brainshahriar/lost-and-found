@@ -30,7 +30,9 @@ request.
 
 **Students**
 
-- **Report** a lost or found item in eight categories, with an optional **photo**
+- **Report** a lost or found item in eight categories, with up to **4 photos**
+- **Share** a report — photo included — to WhatsApp, Facebook or anywhere; shared
+  links preview the item's photo and title
 - **Automatic matching** — every report is scored against the other side on
   category, title, description, location and date, with readable reasons
 - **Notifications** — an in-app bell (and optional email) for new matches,

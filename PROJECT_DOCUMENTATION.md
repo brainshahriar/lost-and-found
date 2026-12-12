@@ -5,7 +5,7 @@ items they have lost or found, a scoring algorithm links the two sides automatic
 both students are notified, and confirming a match reveals the contact details needed
 to arrange the handover. Administrators run the portal from a backend dashboard.
 
-**Version:** 4.0 (PostgreSQL · admin dashboard · notifications · photos)
+**Version:** 4.1 (PostgreSQL · admin dashboard · notifications · photos & sharing)
 **Last updated:** 12 December 2026
 
 ---
@@ -52,7 +52,9 @@ confirming it closes the case and reveals the other party's email.
 - Email + password registration with strict validation, or Google Sign-In
 - Public browsing and search of all reports, with "load more" paging (contact details
   withheld from guests)
-- Lost/found reports in eight categories, with an optional photo
+- Lost/found reports in eight categories, with up to four photos
+- Share a report — photo included — to WhatsApp, Facebook or anywhere, with a link
+  preview showing the item
 - Automatic match scoring with human-readable reasons
 - Confirm / reject workflow; confirming resolves both items, reveals contact details,
   and closes competing suggestions
@@ -434,20 +436,49 @@ outbound SMTP ports. Brevo (300/day free) and Resend (3,000/month free) are supp
 
 ---
 
-## 9. Photos
+## 9. Photos and Sharing
 
-The report form accepts JPEG, PNG or WebP. The browser re-encodes the image as a JPEG
-of at most 1280 px (`client/lib/photo.ts`), typically 100–300 KB, and sends it as a
-data URL. The server (`server/lib/photos.ts`) checks the declared type, **checks the
-file's magic bytes match it**, and enforces the 2 MB cap before storing it in
-`item_photos`.
+### Photos
 
-`GET /api/items/:id/photo` serves the bytes with the stored type,
-`X-Content-Type-Options: nosniff`, a sandboxing Content-Security-Policy, and a
-one-week immutable cache (the URL changes whenever the photo does).
+A report can have **up to four photos** (front, back, details). The first is the
+**cover**, shown on cards and in share previews; the form lets the student remove any
+photo or promote another to cover.
+
+The browser re-encodes each image as a JPEG of at most 1280 px (`client/lib/photo.ts`),
+typically 100–300 KB, and sends it as a data URL. The server (`server/lib/photos.ts`)
+checks the declared type, **checks the file's magic bytes match it**, and enforces the
+2 MB cap before storing it in `item_photos`.
+
+On edit, the client sends the complete list in order: the id of each photo to keep and
+a data URL for each new one. The server deletes what was left out, moves the rest, and
+adds the new ones in one transaction; a photo id from another report is refused.
+(`item_photos` has a deferred `UNIQUE (item_id, position)`, so two photos can swap
+places inside that transaction.)
+
+A photo's bytes never change — an edit stores a new photo with a new id — so
+`GET /api/photos/:id` is cached for a year (`immutable`). Responses also carry
+`X-Content-Type-Options: nosniff` and a sandboxing Content-Security-Policy.
 
 Photos live in PostgreSQL rather than on disk because free hosts wipe the local
 filesystem on every redeploy.
+
+### Sharing
+
+Every report page has a **Share** button:
+
+- **Share…** (phones) opens the system share sheet with the cover photo attached as a
+  file, so it lands in WhatsApp, Messenger or Instagram as a real image.
+- **WhatsApp**, **Facebook**, **Copy link**, **Download photo** everywhere else.
+
+WhatsApp and Facebook build link previews from Open Graph tags in the page HTML and do
+not run JavaScript. In production the server therefore fills the HTML of `/item/:id`
+with the report's title, a short description and the absolute URL of its cover photo
+(`server/lib/share-meta.ts`) before sending it. Contact details are never included.
+Set `APP_URL` so preview links use the public domain.
+
+The sample reports use real photos from Wikimedia Commons (CC0 / public domain / CC BY /
+CC BY-SA). Their authors and licenses are listed on the public `/credits` page, as the
+BY licenses require.
 
 ---
 
@@ -472,16 +503,17 @@ undecided matches are grey.
 
 ## 11. API Reference
 
-37 endpoints. **Auth:** — none · _opt_ works for guests, more when signed in ·
+39 endpoints. **Auth:** — none · _opt_ works for guests, more when signed in ·
 _req_ signed in · _admin_ admin role.
 
 ### General
 
-| Method | Endpoint      | Auth | Description                                                     |
-| ------ | ------------- | ---- | --------------------------------------------------------------- |
-| GET    | `/api/ping`   | —    | Liveness                                                        |
-| GET    | `/api/health` | —    | `200` only when the database answers (used by Docker / Railway) |
-| GET    | `/api/config` | —    | `{ emailNotifications }`                                        |
+| Method | Endpoint       | Auth | Description                                                     |
+| ------ | -------------- | ---- | --------------------------------------------------------------- |
+| GET    | `/api/ping`    | —    | Liveness                                                        |
+| GET    | `/api/health`  | —    | `200` only when the database answers (used by Docker / Railway) |
+| GET    | `/api/config`  | —    | `{ emailNotifications }`                                        |
+| GET    | `/api/credits` | —    | Authors and licenses of the sample photos                       |
 
 ### Authentication and profile
 
@@ -511,7 +543,8 @@ _req_ signed in · _admin_ admin role.
 | GET    | `/api/items/stats`     | —    | `{total, lost, found, resolved}`                                               |
 | GET    | `/api/items/my`        | req  | Your reports                                                                   |
 | GET    | `/api/items/:id`       | opt  | One report                                                                     |
-| GET    | `/api/items/:id/photo` | —    | The photo bytes                                                                |
+| GET    | `/api/items/:id/photo` | —    | The current cover photo                                                        |
+| GET    | `/api/photos/:id`      | —    | One photo (permanent URL, cached for a year)                                   |
 | POST   | `/api/items`           | req  | File a report (+ optional `photo`) → `{item, matches}`                         |
 | PUT    | `/api/items/:id`       | req  | Edit own report (`photo` / `removePhoto`) → `{item, matches}`                  |
 | DELETE | `/api/items/:id`       | req  | Delete own report                                                              |
@@ -566,16 +599,16 @@ appears only once that match is confirmed. Admin endpoints see both parties' ema
 
 ## 12. Frontend Pages
 
-| Route                                                                         | Page                                                       | Access  |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------- | ------- |
-| `/`                                                                           | Index — hero, live stats, searchable feed with "load more" | public  |
-| `/login`, `/register`                                                         | Sign in / sign up (email or Google)                        | public  |
-| `/dashboard`                                                                  | Profile, personal stats, matches, own reports              | student |
-| `/post-item`, `/post-item/:id`                                                | File / edit a report, with photo                           | student |
-| `/item/:id`                                                                   | Full report, photo, owner controls, its matches            | public  |
-| `/notifications`                                                              | All notifications, paged                                   | student |
-| `/settings`                                                                   | Name, email preference, password                           | student |
-| `/admin`, `/admin/users`, `/admin/items`, `/admin/matches`, `/admin/activity` | Admin dashboard                                            | admin   |
+| Route                                                                         | Page                                                                  | Access  |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------- |
+| `/`                                                                           | Index — hero, live stats, searchable feed with "load more"            | public  |
+| `/login`, `/register`                                                         | Sign in / sign up (email or Google)                                   | public  |
+| `/dashboard`                                                                  | Profile, personal stats, matches, own reports                         | student |
+| `/post-item`, `/post-item/:id`                                                | File / edit a report, with photo                                      | student |
+| `/item/:id`                                                                   | Full report, photo gallery, share button, owner controls, its matches | public  |
+| `/notifications`                                                              | All notifications, paged                                              | student |
+| `/settings`                                                                   | Name, email preference, password                                      | student |
+| `/admin`, `/admin/users`, `/admin/items`, `/admin/matches`, `/admin/activity` | Admin dashboard                                                       | admin   |
 
 Shared components: `SiteHeader` (logo, report button, bell, account menu),
 `NotificationBell`, `ItemCard`, `MatchRow`, `GoogleSignInButton`, and
