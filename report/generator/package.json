@@ -1,0 +1,15 @@
+{
+  "name": "ieee-paper-generator",
+  "private": true,
+  "description": "Regenerates the IEEE-format paper as PDF and DOCX from a single content source.",
+  "scripts": {
+    "pdf": "node make-pdf.js ../NSU-Lost-and-Found-IEEE-Paper.pdf",
+    "docx": "node make-docx.js ../NSU-Lost-and-Found-IEEE-Paper.docx",
+    "check": "node check-layout.js out/_layout_check.pdf",
+    "all": "npm run pdf && npm run docx"
+  },
+  "dependencies": {
+    "docx": "^9.7.1",
+    "pdfkit": "^0.20.2"
+  }
+}

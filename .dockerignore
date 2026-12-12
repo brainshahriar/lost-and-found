@@ -1,0 +1,25 @@
+# Keep the build context small and free of secrets.
+node_modules
+dist
+.git
+.gitignore
+Dockerfile
+.dockerignore
+
+# Secrets — the host provides environment variables instead
+.env
+.env.*
+!.env.example
+
+# Not needed to build or run the app
+report
+data
+docker
+netlify
+netlify.toml
+.builder
+.vscode
+.idea
+coverage
+*.log
+.DS_Store

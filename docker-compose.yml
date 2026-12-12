@@ -1,0 +1,51 @@
+# Local PostgreSQL (and optionally the whole app) for development.
+#
+#   docker compose up -d db                     # just the database — then `npm run dev`
+#   docker compose --profile app up --build     # database + the production app on :3000
+#   docker compose down                         # stop (data is kept in the pgdata volume)
+#   docker compose down -v                      # stop AND delete all data
+#
+# The credentials below are for local development only. Hosted databases
+# (Railway, Neon, Render…) give you their own DATABASE_URL.
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lostfound
+      POSTGRES_PASSWORD: lostfound
+      POSTGRES_DB: lostfound
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Creates the separate lostfound_test database used by `npm test`.
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lostfound -d lostfound"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://lostfound:lostfound@db:5432/lostfound
+      JWT_SECRET: ${JWT_SECRET:-local-docker-secret-change-me}
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    profiles: ["app"]
+
+volumes:
+  pgdata:
