@@ -1,8 +1,15 @@
+import fs from "node:fs";
 import path from "node:path";
 import { createServer } from "./index";
 import * as express from "express";
 import { initDatabase } from "./db/init";
 import { closePool } from "./db/postgres";
+import { findItemById, toItemRecord } from "./db/items-repo";
+import {
+  injectShareMeta,
+  itemShareMeta,
+  publicBaseUrl,
+} from "./lib/share-meta";
 
 const app = createServer();
 const port = process.env.PORT || 3000;
@@ -13,6 +20,22 @@ const distPath = path.join(__dirname, "../spa");
 
 // Serve static files
 app.use(express.static(distPath));
+
+// A shared report link (/item/:id) gets the report's own title, description and
+// cover photo in its HTML, so WhatsApp / Facebook show a proper preview. The
+// React app then takes over in the browser exactly as on any other page.
+const indexHtml = fs.readFileSync(path.join(distPath, "index.html"), "utf8");
+app.get("/item/:id", async (req, res, next) => {
+  try {
+    const row = await findItemById(String(req.params.id));
+    if (!row) return next();
+    const meta = itemShareMeta(toItemRecord(row, false), publicBaseUrl(req));
+    res.setHeader("Cache-Control", "no-cache");
+    res.type("html").send(injectShareMeta(indexHtml, meta));
+  } catch {
+    next(); // fall back to the plain page rather than fail the visit
+  }
+});
 
 // Handle React Router - serve index.html for all non-API routes.
 // Express 5 requires a named wildcard ("/*splat"); a bare "*" throws.

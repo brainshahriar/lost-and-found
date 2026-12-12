@@ -452,6 +452,12 @@ export default function Index() {
           </p>
           <div className="border-t border-gray-800 pt-6 text-center text-gray-500 text-sm">
             <p>&copy; 2026 NSU Lost &amp; Found. North South University.</p>
+            <Link
+              to="/credits"
+              className="inline-block mt-2 text-gray-500 hover:text-gray-300 underline underline-offset-2"
+            >
+              Sample photo credits
+            </Link>
           </div>
         </div>
       </footer>

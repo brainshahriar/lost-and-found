@@ -26,10 +26,23 @@ const { Pool, types } = pg;
 types.setTypeParser(types.builtins.DATE, (value: string) => value);
 
 // TIMESTAMPTZ → ISO-8601 string, the shape the API and the client expect.
-const parseTimestamptz = types.getTypeParser(types.builtins.TIMESTAMPTZ);
-types.setTypeParser(types.builtins.TIMESTAMPTZ, (value: string) =>
-  (parseTimestamptz(value) as Date).toISOString(),
-);
+//
+// Parsed here from PostgreSQL's own text form ("2026-12-12 07:47:30.981+00")
+// rather than by wrapping the driver's parser: `types` is shared by the whole
+// process, and the Vite dev server re-runs this module whenever server code
+// changes, so a wrapper would end up wrapping itself.
+export function timestamptzToIso(value: string): string {
+  const match =
+    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d+))?([+-]\d{2})(?::?(\d{2}))?/.exec(
+      value,
+    );
+  if (!match) return value; // 'infinity' and other specials pass through
+  const [, day, time, fraction = "", offsetHours, offsetMinutes = "00"] = match;
+  const millis = (fraction + "000").slice(0, 3);
+  const date = new Date(`${day}T${time}.${millis}${offsetHours}:${offsetMinutes}`);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
+types.setTypeParser(types.builtins.TIMESTAMPTZ, timestamptzToIso);
 
 // ─── Connection pool ─────────────────────────────────────────
 
@@ -334,6 +347,27 @@ const MIGRATIONS: Migration[] = [
         data       BYTEA NOT NULL CHECK (octet_length(data) <= 2097152),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       );
+    `,
+  },
+  {
+    // Up to four photos per report, so students can show an item from several
+    // sides. Each photo gets its own id — and so its own permanent URL — and a
+    // position; position 0 is the cover shown on cards and in share previews.
+    version: 4,
+    name: "multiple_photos",
+    sql: `
+      ALTER TABLE item_photos DROP CONSTRAINT item_photos_pkey;
+      ALTER TABLE item_photos
+        ADD COLUMN id       UUID NOT NULL DEFAULT gen_random_uuid(),
+        ADD COLUMN position SMALLINT NOT NULL DEFAULT 0 CHECK (position BETWEEN 0 AND 3);
+      ALTER TABLE item_photos ADD PRIMARY KEY (id);
+
+      -- Deferred, so photos can be reordered inside one transaction without
+      -- two of them briefly sharing a position.
+      ALTER TABLE item_photos
+        ADD CONSTRAINT item_photos_item_position_key UNIQUE (item_id, position)
+        DEFERRABLE INITIALLY DEFERRED;
+      CREATE INDEX idx_item_photos_item ON item_photos(item_id);
     `,
   },
 ];

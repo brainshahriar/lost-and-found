@@ -24,6 +24,8 @@ import {
   User,
 } from "lucide-react";
 import SiteHeader from "@/components/SiteHeader";
+import ShareButton from "@/components/ShareButton";
+import PhotoGallery from "@/components/PhotoGallery";
 
 /**
  * Full view of a single report — the page a card title links to.
@@ -64,6 +66,7 @@ export default function ItemDetail() {
     }
 
     setItem(result.data.item);
+    document.title = `${result.data.item.title} · NSU Lost & Found`;
     setNotFound(false);
 
     // Matches are owner-only on the API, so only ask for them when they'd be allowed.
@@ -234,47 +237,37 @@ export default function ItemDetail() {
               </span>
             </div>
 
-            {isOwner && (
-              <div className="flex gap-2">
-                {!isResolved && (
-                  <Link to={`/post-item/${item.id}`}>
-                    <Button variant="outline" size="sm">
-                      <Pencil className="w-4 h-4 mr-1.5" />
-                      Edit
-                    </Button>
-                  </Link>
-                )}
+            <div className="flex gap-2">
+              {/* Anyone can share a report — the more students see it, the better. */}
+              <ShareButton item={item} />
+              {isOwner && !isResolved && (
+                <Link to={`/post-item/${item.id}`}>
+                  <Button variant="outline" size="sm">
+                    <Pencil className="w-4 h-4 mr-1.5" />
+                    Edit
+                  </Button>
+                </Link>
+              )}
+              {isOwner && (
                 <Button
                   variant="ghost"
                   size="sm"
                   className="text-red-600 hover:text-red-700 hover:bg-red-50"
                   disabled={busy}
                   onClick={() => void handleDelete()}
+                  aria-label="Delete report"
                 >
                   <Trash2 className="w-4 h-4" />
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <h2 className="text-2xl font-bold text-gray-900 mb-3">
             {item.title}
           </h2>
 
-          {item.photoUrl && (
-            <a
-              href={item.photoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="block mb-5"
-            >
-              <img
-                src={item.photoUrl}
-                alt={`Photo of ${item.title}`}
-                className="w-full max-h-[28rem] object-contain rounded-xl bg-gray-100 border border-gray-200"
-              />
-            </a>
-          )}
+          <PhotoGallery photos={item.photos} title={item.title} />
 
           <p className="text-gray-700 whitespace-pre-wrap mb-6">
             {item.description}

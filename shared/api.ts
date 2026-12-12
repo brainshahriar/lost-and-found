@@ -217,12 +217,31 @@ export interface ItemRecord {
   /** Only present for signed-in requests — guests never receive contact details. */
   contactEmail?: string;
   contactPhone?: string;
-  /** Present when the report has a photo; includes a version so caches refresh on change. */
+  /** The cover photo (the first of `photos`), when there is one. */
   photoUrl?: string;
+  /** Every photo, cover first. Each URL is permanent, so browsers cache it. */
+  photos: ItemPhoto[];
+}
+
+export interface ItemPhoto {
+  id: string;
+  url: string;
+}
+
+/** Attribution for one sample photo (GET /api/credits). */
+export interface PhotoCredit {
+  title: string;
+  author: string;
+  license: string;
+  licenseUrl: string;
+  sourceUrl: string;
 }
 
 /** Largest photo the server stores, after the browser has resized it. */
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+/** Photos per report. */
+export const MAX_PHOTOS = 4;
 
 export interface CreateItemRequest {
   type: ItemType;
@@ -232,7 +251,9 @@ export interface CreateItemRequest {
   location: string;
   date: string;
   contactPhone?: string;
-  /** Optional photo as a data URL (data:image/jpeg;base64,…). */
+  /** Up to MAX_PHOTOS photos as data URLs (data:image/jpeg;base64,…), cover first. */
+  photos?: string[];
+  /** Single-photo form, still accepted. */
   photo?: string;
 }
 
@@ -259,9 +280,15 @@ export interface UpdateItemRequest {
   location: string;
   date: string;
   contactPhone?: string;
-  /** A new photo as a data URL; omit to keep the current one. */
+  /**
+   * The report's complete photo list after the edit, cover first. Each entry is
+   * either the id of a photo it already has (kept, possibly moved) or a data URL
+   * (added). Photos left out are deleted. Omit to leave the photos unchanged.
+   */
+  photos?: string[];
+  /** Single-photo form, still accepted: replaces all photos with this one. */
   photo?: string;
-  /** True to delete the current photo. */
+  /** True to delete every photo. */
   removePhoto?: boolean;
 }
 

@@ -14,6 +14,7 @@ import PostItem from "./pages/PostItem";
 import ItemDetail from "./pages/ItemDetail";
 import Settings from "./pages/Settings";
 import Notifications from "./pages/Notifications";
+import Credits from "./pages/Credits";
 import NotFound from "./pages/NotFound";
 import { lazy, Suspense } from "react";
 
@@ -53,6 +54,7 @@ export default function App() {
                 <Route path="/item/:id" element={<ItemDetail />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/notifications" element={<Notifications />} />
+                <Route path="/credits" element={<Credits />} />
                 {/* Backend dashboard — admins only (the API enforces it too). */}
                 <Route path="/admin" element={<AdminLayout />}>
                   <Route index element={<AdminOverview />} />

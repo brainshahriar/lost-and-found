@@ -2,6 +2,7 @@ import { RequestHandler } from "express";
 import {
   CreateItemRequest,
   CreateItemResponse,
+  MAX_PHOTOS,
   ItemResponse,
   ItemSearchParams,
   ItemStatus,
@@ -13,19 +14,21 @@ import {
 } from "../../shared/api";
 import {
   deleteItemOwnedBy,
-  deleteItemPhoto,
   findItemById,
   getItemPhoto,
   getItemStats,
+  getPhoto,
   insertItem,
+  listItemPhotoIds,
   listItems,
   listItemsByUser,
-  setItemPhoto,
+  replaceItemPhotos,
   toItemRecord,
   updateItem,
+  type PhotoEntry,
 } from "../db/items-repo";
-import { withTransaction } from "../db/postgres";
-import { parsePhotoDataUrl, type ParsedPhoto } from "../lib/photos";
+import { isUuid, withTransaction } from "../db/postgres";
+import { parsePhotoDataUrl } from "../lib/photos";
 import { findUserById } from "../db/users-repo";
 import { toMatchRecord } from "../db/matches-repo";
 import { queryParam, routeParam, sendServerError } from "../lib/http";
@@ -86,6 +89,51 @@ function validateItemFields(fields: ItemFields): string | null {
   }
   return null;
 }
+/**
+ * Reads the photo list from a create/edit body.
+ *
+ *   photos: [...]     the complete list, cover first — each entry is the id of
+ *                     a photo the report already has (kept) or a data URL (new)
+ *   photo: "data:…"   older single-photo form: replaces everything with it
+ *   removePhoto: true older form: deletes every photo
+ *
+ * Returns null when the body says nothing about photos (leave them as they are).
+ */
+function readPhotos(
+  body: { photos?: unknown; photo?: unknown; removePhoto?: unknown },
+  existingIds: string[],
+): { entries: PhotoEntry[] } | { error: string } | null {
+  let list: unknown[];
+  if (Array.isArray(body.photos)) list = body.photos;
+  else if (body.photo) list = [body.photo];
+  else if (body.removePhoto === true) list = [];
+  else return null;
+
+  if (list.length > MAX_PHOTOS) {
+    return { error: `You can add up to ${MAX_PHOTOS} photos` };
+  }
+
+  const owned = new Set(existingIds);
+  const entries: PhotoEntry[] = [];
+  for (const value of list) {
+    if (isUuid(value)) {
+      if (!owned.has(value))
+        return { error: "One of the photos does not belong to this report" };
+      if (
+        entries.some((entry) => "keepId" in entry && entry.keepId === value)
+      ) {
+        return { error: "The same photo is listed twice" };
+      }
+      entries.push({ keepId: value });
+      continue;
+    }
+    const parsed = parsePhotoDataUrl(value);
+    if ("error" in parsed) return { error: parsed.error };
+    entries.push({ mime: parsed.mime, data: parsed.data });
+  }
+  return { entries };
+}
+
 // GET /api/items — public feed with search, filters and pagination
 export const handleListItems: RequestHandler = async (req, res) => {
   try {
@@ -173,15 +221,13 @@ export const handleCreateItem: RequestHandler = async (req, res) => {
       return res.status(400).json({ error: fieldError });
     }
 
-    let photo: ParsedPhoto | null = null;
-    if (body.photo) {
-      const parsed = parsePhotoDataUrl(body.photo);
-      if ("error" in parsed)
-        return res.status(400).json({ error: parsed.error });
-      photo = parsed;
+    const photos = readPhotos(body, []);
+    if (photos && "error" in photos) {
+      return res.status(400).json({ error: photos.error });
     }
+    const photoEntries = photos && "entries" in photos ? photos.entries : null;
 
-    // The report and its photo are saved together or not at all.
+    // The report and its photos are saved together or not at all.
     const created = await withTransaction(async () => {
       const row = await insertItem({
         type,
@@ -190,7 +236,7 @@ export const handleCreateItem: RequestHandler = async (req, res) => {
         contactPhone: queryParam(body.contactPhone),
         reportedBy: userId,
       });
-      if (photo) await setItemPhoto(row.id, photo.mime, photo.data);
+      if (photoEntries) await replaceItemPhotos(row.id, photoEntries);
       return row.id;
     });
 
@@ -221,11 +267,9 @@ export const handleUpdateItem: RequestHandler = async (req, res) => {
         .json({ error: "You can only edit your own reports" });
     }
     if (existing.status === "resolved") {
-      return res
-        .status(409)
-        .json({
-          error: "This report is already resolved and can no longer be edited",
-        });
+      return res.status(409).json({
+        error: "This report is already resolved and can no longer be edited",
+      });
     }
 
     const body = (req.body ?? {}) as UpdateItemRequest;
@@ -242,21 +286,18 @@ export const handleUpdateItem: RequestHandler = async (req, res) => {
       return res.status(400).json({ error: fieldError });
     }
 
-    let photo: ParsedPhoto | null = null;
-    if (body.photo) {
-      const parsed = parsePhotoDataUrl(body.photo);
-      if ("error" in parsed)
-        return res.status(400).json({ error: parsed.error });
-      photo = parsed;
+    const photos = readPhotos(body, await listItemPhotoIds(existing.id));
+    if (photos && "error" in photos) {
+      return res.status(400).json({ error: photos.error });
     }
+    const photoEntries = photos && "entries" in photos ? photos.entries : null;
 
     await withTransaction(async () => {
       await updateItem(existing.id, {
         ...fields,
         contactPhone: queryParam(body.contactPhone),
       });
-      if (photo) await setItemPhoto(existing.id, photo.mime, photo.data);
-      else if (body.removePhoto) await deleteItemPhoto(existing.id);
+      if (photoEntries) await replaceItemPhotos(existing.id, photoEntries);
     });
 
     const updated = (await findItemById(existing.id))!;
@@ -294,21 +335,40 @@ export const handleDeleteItem: RequestHandler = async (req, res) => {
   }
 };
 
-// GET /api/items/:id/photo — the image bytes, cacheable (the URL carries a version)
+function sendPhoto(
+  res: Parameters<RequestHandler>[1],
+  photo: { mime_type: string; data: Buffer },
+  cache: string,
+) {
+  res.setHeader("Content-Type", photo.mime_type);
+  res.setHeader("Cache-Control", cache);
+  // Never let a browser reinterpret the bytes as something other than the
+  // declared image type.
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+  // Lets other sites (WhatsApp / Facebook previews) load the image.
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  return res.status(200).send(photo.data);
+}
+
+// GET /api/photos/:id — one photo. Its bytes never change, so cache it for a year.
+export const handleGetPhoto: RequestHandler = async (req, res) => {
+  try {
+    const photo = await getPhoto(routeParam(req.params.id));
+    if (!photo) return res.status(404).json({ error: "Photo not found" });
+    return sendPhoto(res, photo, "public, max-age=31536000, immutable");
+  } catch (error) {
+    return sendServerError(res, "Failed to load photo", error);
+  }
+};
+
+// GET /api/items/:id/photo — the report's current cover photo (it can change).
 export const handleGetItemPhoto: RequestHandler = async (req, res) => {
   try {
     const photo = await getItemPhoto(routeParam(req.params.id));
-    if (!photo) {
+    if (!photo)
       return res.status(404).json({ error: "No photo for this report" });
-    }
-
-    res.setHeader("Content-Type", photo.mime_type);
-    res.setHeader("Cache-Control", "public, max-age=604800, immutable");
-    // Never let a browser reinterpret the bytes as something other than the
-    // declared image type.
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
-    return res.status(200).send(photo.data);
+    return sendPhoto(res, photo, "public, max-age=300");
   } catch (error) {
     return sendServerError(res, "Failed to load photo", error);
   }

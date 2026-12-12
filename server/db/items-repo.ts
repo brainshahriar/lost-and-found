@@ -25,20 +25,30 @@ export interface ItemRow {
   updated_at: string;
   /** Joined from users.full_name. */
   reported_by_name: string;
-  /** Joined from item_photos — only the timestamp, never the bytes. */
-  photo_updated_at: string | null;
+  /** The report's photo ids, cover first (never the bytes); null when none. */
+  photos: { id: string }[] | null;
 }
 
 /**
- * Every read joins the reporter so the UI can show who posted an item, and the
- * photo's timestamp (not its bytes) so the client knows whether to show one.
+ * Photo ids for one report, in order, as a JSON array — a subquery rather than
+ * a join, so a report with four photos is still one row.
  */
+const PHOTO_IDS = `
+  (SELECT json_agg(json_build_object('id', p.id) ORDER BY p.position)
+   FROM item_photos p WHERE p.item_id = i.id) AS photos
+`;
+
+/** Every read joins the reporter so the UI can show who posted an item. */
 const SELECT_ITEM = `
-  SELECT i.*, u.full_name AS reported_by_name, p.updated_at AS photo_updated_at
+  SELECT i.*, u.full_name AS reported_by_name, ${PHOTO_IDS}
   FROM items i
   JOIN users u ON u.id = i.reported_by
-  LEFT JOIN item_photos p ON p.item_id = i.id
 `;
+
+/** A photo never changes once stored (edits add new ids), so its URL is permanent. */
+export function photoUrl(photoId: string): string {
+  return `/api/photos/${photoId}`;
+}
 
 /**
  * Map a row to the API shape.
@@ -64,6 +74,10 @@ export function toItemRecord(
     reportedByName: row.reported_by_name,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    photos: (row.photos ?? []).map((photo) => ({
+      id: photo.id,
+      url: photoUrl(photo.id),
+    })),
   };
 
   if (includeContact) {
@@ -71,11 +85,7 @@ export function toItemRecord(
     if (row.contact_phone) record.contactPhone = row.contact_phone;
   }
 
-  // The version parameter changes whenever the photo does, so the photo itself
-  // can be cached by the browser for a long time.
-  if (row.photo_updated_at) {
-    record.photoUrl = `/api/items/${row.id}/photo?v=${Date.parse(row.photo_updated_at)}`;
-  }
+  if (record.photos.length > 0) record.photoUrl = record.photos[0].url;
 
   return record;
 }
@@ -214,30 +224,68 @@ export async function insertItem(input: {
 
 // ─── Photos ──────────────────────────────────────────────────
 
-export async function setItemPhoto(
+/** A photo to keep (by id, possibly at a new position) or a new one to store. */
+export type PhotoEntry = { keepId: string } | { mime: string; data: Buffer };
+
+export async function listItemPhotoIds(itemId: string): Promise<string[]> {
+  const rows = await query<{ id: string }>(
+    "SELECT id FROM item_photos WHERE item_id = $1 ORDER BY position",
+    [itemId],
+  );
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Makes the report's photos exactly `entries`, in that order: kept photos move
+ * to their new position, new ones are stored, anything not listed is deleted.
+ * Call inside a transaction — the (item, position) uniqueness is checked at
+ * commit, which is what lets two photos swap places.
+ */
+export async function replaceItemPhotos(
   itemId: string,
-  mime: string,
-  data: Buffer,
+  entries: PhotoEntry[],
 ): Promise<void> {
+  const keep = entries.flatMap((entry) =>
+    "keepId" in entry ? [entry.keepId] : [],
+  );
   await execute(
-    `INSERT INTO item_photos (item_id, mime_type, data, updated_at)
-     VALUES ($1, $2, $3, now())
-     ON CONFLICT (item_id) DO UPDATE
-       SET mime_type = EXCLUDED.mime_type, data = EXCLUDED.data, updated_at = now()`,
-    [itemId, mime, data],
+    "DELETE FROM item_photos WHERE item_id = $1 AND NOT (id = ANY($2::uuid[]))",
+    [itemId, keep],
+  );
+
+  for (const [position, entry] of entries.entries()) {
+    if ("keepId" in entry) {
+      await execute(
+        "UPDATE item_photos SET position = $1 WHERE id = $2 AND item_id = $3",
+        [position, entry.keepId, itemId],
+      );
+    } else {
+      await execute(
+        `INSERT INTO item_photos (item_id, mime_type, data, position, updated_at)
+         VALUES ($1, $2, $3, $4, now())`,
+        [itemId, entry.mime, entry.data, position],
+      );
+    }
+  }
+}
+
+export async function getPhoto(
+  photoId: string,
+): Promise<{ mime_type: string; data: Buffer } | undefined> {
+  if (!isUuid(photoId)) return undefined;
+  return queryOne<{ mime_type: string; data: Buffer }>(
+    "SELECT mime_type, data FROM item_photos WHERE id = $1",
+    [photoId],
   );
 }
 
-export async function deleteItemPhoto(itemId: string): Promise<void> {
-  await execute("DELETE FROM item_photos WHERE item_id = $1", [itemId]);
-}
-
+/** The cover photo — kept for the older /api/items/:id/photo address. */
 export async function getItemPhoto(
   itemId: string,
 ): Promise<{ mime_type: string; data: Buffer } | undefined> {
   if (!isUuid(itemId)) return undefined;
   return queryOne<{ mime_type: string; data: Buffer }>(
-    "SELECT mime_type, data FROM item_photos WHERE item_id = $1",
+    "SELECT mime_type, data FROM item_photos WHERE item_id = $1 ORDER BY position LIMIT 1",
     [itemId],
   );
 }
@@ -373,12 +421,11 @@ export async function listItemsForAdmin(
 
   const rows = await query<AdminItemRow>(
     `SELECT i.*, u.full_name AS reported_by_name, u.email AS reporter_email,
-            p.updated_at AS photo_updated_at,
+            ${PHOTO_IDS},
             (SELECT COUNT(*)::int FROM matches m
              WHERE m.lost_item_id = i.id OR m.found_item_id = i.id) AS match_count
      FROM items i
      JOIN users u ON u.id = i.reported_by
-     LEFT JOIN item_photos p ON p.item_id = i.id
      ${clause}
      ORDER BY i.created_at DESC
      LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,

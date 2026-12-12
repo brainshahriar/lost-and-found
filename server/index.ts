@@ -17,6 +17,7 @@ import {
   handleUnreadCount,
 } from "./routes/notifications";
 import { rateLimit } from "./middleware/rate-limit";
+import { handleCredits } from "./routes/credits";
 import { flushEmailQueue } from "./lib/notifications";
 import { emailProvider } from "./lib/email";
 import { isGoogleAuthConfigured } from "./auth/google";
@@ -25,6 +26,7 @@ import {
   handleDeleteItem,
   handleGetItem,
   handleGetItemPhoto,
+  handleGetPhoto,
   handleItemStats,
   handleListItems,
   handleMyItems,
@@ -64,9 +66,10 @@ export function createServer() {
 
   // Middleware
   app.use(cors());
-  // Raised from the 100 KB default for report photos, which arrive as base64
-  // (the browser shrinks them first; the server caps the image at 2 MB).
-  app.use(express.json({ limit: "4mb" }));
+  // Raised from the 100 KB default for report photos, which arrive as base64:
+  // up to 4 per report, each capped at 2 MB (the browser shrinks them first,
+  // typically to 100–300 KB).
+  app.use(express.json({ limit: "12mb" }));
   app.use(express.urlencoded({ extended: true }));
 
   // Notification emails are sent after the response, once the transaction that
@@ -140,6 +143,7 @@ export function createServer() {
 
   // ─── Auth ──────────────────────────────────────────────────
   app.get("/api/config", handleConfig);
+  app.get("/api/credits", handleCredits);
   app.post("/api/auth/register", signupLimit, handleRegister);
   app.post("/api/auth/login", loginLimit, handleLogin);
   app.post("/api/auth/google", loginLimit, handleGoogleAuth);
@@ -166,6 +170,7 @@ export function createServer() {
   app.get("/api/items/my", requireAuth, handleMyItems);
   app.get("/api/items/:id", optionalAuth, handleGetItem);
   app.get("/api/items/:id/photo", handleGetItemPhoto);
+  app.get("/api/photos/:id", handleGetPhoto);
   app.post("/api/items", requireAuth, handleCreateItem);
   app.put("/api/items/:id", requireAuth, handleUpdateItem);
   app.delete("/api/items/:id", requireAuth, handleDeleteItem);

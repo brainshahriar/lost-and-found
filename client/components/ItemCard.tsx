@@ -57,13 +57,20 @@ export default function ItemCard({ item, actions }: ItemCardProps) {
           tabIndex={-1}
           aria-hidden="true"
         >
-          <img
-            src={item.photoUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className={`w-full aspect-[4/3] object-cover ${isResolved ? "opacity-80" : ""}`}
-          />
+          <span className="relative block">
+            <img
+              src={item.photoUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className={`w-full aspect-[4/3] object-cover ${isResolved ? "opacity-80" : ""}`}
+            />
+            {item.photos.length > 1 && (
+              <span className="absolute bottom-2 right-2 rounded-full bg-black/60 text-white text-xs font-medium px-2 py-0.5">
+                {item.photos.length} photos
+              </span>
+            )}
+          </span>
         </Link>
       )}
 

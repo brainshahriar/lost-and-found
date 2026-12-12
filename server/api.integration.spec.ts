@@ -91,7 +91,11 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
   }
 
   type Created = {
-    item: { id: string; photoUrl?: string };
+    item: {
+      id: string;
+      photoUrl?: string;
+      photos: { id: string; url: string }[];
+    };
     matches: {
       id: string;
       score: number;
@@ -108,6 +112,8 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
     expect(result.status, JSON.stringify(result.body)).toBe(201);
     return result.body;
   }
+
+  const base_url = () => base;
 
   /** The suggestion pairing two specific reports (the seed adds others). */
   function pairOf(created: Created, otherItemId: string) {
@@ -587,13 +593,16 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
       date: today,
       photo: png,
     });
-    expect(created.item.photoUrl).toMatch(
-      new RegExp(`^/api/items/${created.item.id}/photo\\?v=`),
-    );
+    expect(created.item.photoUrl).toMatch(/^\/api\/photos\/[0-9a-f-]{36}$/);
 
     const image = await fetch(`${base}${created.item.photoUrl}`);
     expect(image.status).toBe(200);
     expect(image.headers.get("content-type")).toBe("image/png");
+    expect(image.headers.get("cache-control")).toContain("immutable");
+
+    // The older single-photo address still serves the cover.
+    const cover = await fetch(`${base}/api/items/${created.item.id}/photo`);
+    expect(cover.status).toBe(200);
 
     // A file that only claims to be an image is refused.
     const fake = await api("POST", "/api/items", {
@@ -609,6 +618,73 @@ describe.skipIf(!TEST_DATABASE_URL)("API against PostgreSQL", () => {
       },
     });
     expect(fake.status).toBe(400);
+  });
+
+  it("keeps up to four photos per report, in order, and edits them safely", async () => {
+    const student = await makeStudent("gallery");
+    const other = await makeStudent("galleryother");
+    const png = (pixel: string) => `data:image/png;base64,${pixel}`;
+    const red =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const base = {
+      type: "found",
+      title: "Red umbrella with photos",
+      description: "A red umbrella photographed from several sides.",
+      category: "accessories",
+      location: "Gym",
+      date: today,
+    };
+
+    const created = await report(student.token, {
+      ...base,
+      photos: [png(red), png(red), png(red)],
+    });
+    const [first, second, third] = created.item.photos as unknown as {
+      id: string;
+      url: string;
+    }[];
+    expect(created.item.photos).toHaveLength(3);
+    expect(created.item.photoUrl).toBe(first.url);
+
+    // Reorder (third becomes the cover), drop the second, add a new one.
+    const edited = await api("PUT", `/api/items/${created.item.id}`, {
+      token: student.token,
+      body: { ...base, photos: [third.id, first.id, png(red)] },
+    });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    const after = edited.body.item.photos.map((p: { id: string }) => p.id);
+    expect(after).toHaveLength(3);
+    expect(after.slice(0, 2)).toEqual([third.id, first.id]);
+    expect(after).not.toContain(second.id);
+    expect((await fetch(`${base_url()}/api/photos/${second.id}`)).status).toBe(
+      404,
+    );
+
+    // Leaving `photos` out keeps them as they are.
+    const untouched = await api("PUT", `/api/items/${created.item.id}`, {
+      token: student.token,
+      body: { ...base, title: "Red umbrella, renamed" },
+    });
+    expect(untouched.body.item.photos.map((p: { id: string }) => p.id)).toEqual(
+      after,
+    );
+
+    // Too many photos, and another report's photo, are both refused.
+    const tooMany = await api("POST", "/api/items", {
+      token: student.token,
+      body: { ...base, photos: Array(5).fill(png(red)) },
+    });
+    expect(tooMany.status).toBe(400);
+
+    const othersReport = await report(other.token, {
+      ...base,
+      photos: [png(red)],
+    });
+    const stolen = await api("PUT", `/api/items/${created.item.id}`, {
+      token: student.token,
+      body: { ...base, photos: [othersReport.item.photos[0].id] },
+    });
+    expect(stolen.status).toBe(400);
   });
 
   it("rate-limits repeated sign-in attempts for one account", async () => {

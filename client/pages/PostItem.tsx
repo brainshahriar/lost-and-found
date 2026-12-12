@@ -12,7 +12,10 @@ import {
 } from "@shared/api";
 import { apiRequest } from "@/lib/api";
 import { scoreTone } from "@/lib/format";
-import { resizeImageFile } from "@/lib/photo";
+import PhotoPicker, {
+  photosForRequest,
+  type PhotoSlot,
+} from "@/components/PhotoPicker";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -46,12 +49,9 @@ export default function PostItem() {
   const [date, setDate] = useState("");
   const [description, setDescription] = useState("");
   const [contactPhone, setContactPhone] = useState("");
-  // A newly chosen photo (resized data URL), the report's current photo when
-  // editing, and whether the owner asked to remove it.
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [existingPhotoUrl, setExistingPhotoUrl] = useState<string | null>(null);
-  const [removePhoto, setRemovePhoto] = useState(false);
-  const [photoBusy, setPhotoBusy] = useState(false);
+  // The report's photos, cover first: ones it already has (edit mode) and new
+  // ones chosen here.
+  const [photos, setPhotos] = useState<PhotoSlot[]>([]);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<{
@@ -108,7 +108,13 @@ export default function PostItem() {
     setDate(item.date);
     setDescription(item.description);
     setContactPhone(item.contactPhone ?? "");
-    setExistingPhotoUrl(item.photoUrl ?? null);
+    setPhotos(
+      item.photos.map((photo) => ({
+        key: photo.id,
+        id: photo.id,
+        src: photo.url,
+      })),
+    );
     setLoadingItem(false);
   }, [editId, token, currentUser]);
 
@@ -152,16 +158,13 @@ export default function PostItem() {
       date,
       description: description.trim(),
       contactPhone: contactPhone.trim() || undefined,
-      photo: photo ?? undefined,
+      photos: photosForRequest(photos),
     };
 
     // Editing keeps the original lost/found type; only a new report picks it.
     const response =
       isEditing && editId
-        ? await updateItem(editId, {
-            ...fields,
-            removePhoto: removePhoto && !photo,
-          })
+        ? await updateItem(editId, fields)
         : await createItem({ type, ...fields });
 
     setIsSubmitting(false);
@@ -192,28 +195,8 @@ export default function PostItem() {
     setDate("");
     setDescription("");
     setContactPhone("");
-    setPhoto(null);
+    setPhotos([]);
   };
-
-  const choosePhoto = async (file: File | undefined) => {
-    if (!file) return;
-    setError("");
-    setPhotoBusy(true);
-    try {
-      setPhoto(await resizeImageFile(file));
-      setRemovePhoto(false);
-    } catch (photoError) {
-      setError(
-        photoError instanceof Error
-          ? photoError.message
-          : "Could not use that image",
-      );
-    } finally {
-      setPhotoBusy(false);
-    }
-  };
-
-  const shownPhoto = photo ?? (removePhoto ? null : existingPhotoUrl);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-amber-50">
@@ -492,60 +475,23 @@ export default function PostItem() {
               />
             </div>
 
-            {/* Photo */}
+            {/* Photos */}
             <div>
               <p className="block text-sm font-medium text-gray-900 mb-2">
-                Photo{" "}
+                Photos{" "}
                 <span className="text-gray-400">
-                  (optional, but it helps a lot)
+                  (optional, up to 4 — they help a lot)
                 </span>
               </p>
-              {shownPhoto ? (
-                <div className="relative">
-                  <img
-                    src={shownPhoto}
-                    alt="Selected photo"
-                    className="w-full max-h-72 object-contain rounded-lg bg-gray-100 border border-gray-200"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhoto(null);
-                      setRemovePhoto(true);
-                    }}
-                    className="absolute top-2 right-2 bg-white/90 hover:bg-white rounded-full p-1.5 shadow border border-gray-200"
-                    aria-label="Remove photo"
-                  >
-                    <X className="w-4 h-4 text-gray-700" />
-                  </button>
-                </div>
-              ) : (
-                <label
-                  htmlFor="photo"
-                  className="flex flex-col items-center justify-center gap-2 w-full rounded-lg border-2 border-dashed border-gray-300 hover:border-orange-400 hover:bg-orange-50/40 transition cursor-pointer py-8 text-sm text-gray-500"
-                >
-                  {photoBusy ? (
-                    <Loader2 className="w-6 h-6 animate-spin text-orange-600" />
-                  ) : (
-                    <ImagePlus className="w-6 h-6 text-gray-400" />
-                  )}
-                  {photoBusy ? "Preparing photo…" : "Add a photo of the item"}
-                </label>
-              )}
-              <input
-                id="photo"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                onChange={(e) => {
-                  void choosePhoto(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
+              <PhotoPicker
+                photos={photos}
+                onChange={setPhotos}
+                onError={setError}
               />
               <p className="text-xs text-gray-500 mt-2">
                 {type === "found"
                   ? "Tip: photograph the item but keep one detail back (what's inside, a mark) so you can check a claimant really is the owner. Never show ID numbers or card numbers."
-                  : "A photo of the item, or one like it, makes your report much easier to recognise."}
+                  : "Photos of the item, or one like it, make your report much easier to recognise. The cover photo is shown when the report is shared."}
               </p>
             </div>
 

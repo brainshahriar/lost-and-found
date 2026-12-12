@@ -5,7 +5,7 @@ import type { ItemCategory, ItemType } from "../../shared/api";
 import { decideMatchAsOwner, runMatchesForItem } from "../lib/match-service";
 import { notify } from "../lib/notifications";
 import { logAdminAction } from "./admin-repo";
-import { insertItem, setItemPhoto } from "./items-repo";
+import { insertItem, replaceItemPhotos } from "./items-repo";
 import { execute, query, queryOne, withTransaction } from "./postgres";
 import { countUsers, insertUser, type UserRow } from "./users-repo";
 
@@ -836,7 +836,9 @@ export async function seedDatabase(): Promise<void> {
         itemIds.set(item.key, row.id);
         const photo = seedPhoto(item.key);
         if (photo) {
-          await setItemPhoto(row.id, "image/jpeg", photo);
+          await replaceItemPhotos(row.id, [
+            { mime: "image/jpeg", data: photo },
+          ]);
           await execute(
             "UPDATE item_photos SET updated_at = $1 WHERE item_id = $2",
             [at, row.id],
