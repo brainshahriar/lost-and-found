@@ -11,7 +11,7 @@ best, and what each free plan does and does not give you.
 
 ## 1. Which free host?
 
-|                     | **Railway** (recommended)                                         | **Render + Neon**                                                                      |
+|                     | **Railway**                                                       | **Render + Neon** (recommended: free with no expiry)                                   |
 | ------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | App (Docker)        | ✅ Free plan, builds the `Dockerfile`                             | ✅ Free web service                                                                    |
 | PostgreSQL          | ✅ One-click, in the same project (0.5 GB volume)                 | ✅ Neon free plan (Render's own free Postgres is deleted after 30 days — don't use it) |
@@ -21,14 +21,21 @@ best, and what each free plan does and does not give you.
 | Outbound SMTP email | ❌ Blocked on Free/Trial/Hobby                                    | ❌ Blocked on free web services                                                        |
 | HTTPS email APIs    | ✅                                                                | ✅                                                                                     |
 
-**Railway** is the simplest: app and database in one project, one dashboard, and it
-reads `railway.json` from this repo. New accounts start with a 30-day trial (a
-one-time $5 grant), then move to the Free plan's $5/month credit. A small app like
-this one normally stays well inside that — watch **Usage** in the Railway dashboard.
+**Render + Neon** is the recommended free setup: neither asks for a card, Neon's
+free database does not expire, and `render.yaml` in this repo sets the service up
+for you. The catch is Render's cold start — the first visit after 15 idle minutes
+waits about a minute (fine for a project demo: open the site a minute early).
 
-**Render + Neon** never asks for a card either, and Neon's free database does not
-expire. The catch is Render's cold start: the first visit after 15 idle minutes
-waits about a minute.
+**Railway** is the simplest to operate — app and database in one project — and it
+reads `railway.json` from this repo. New accounts start with a 30-day trial (a
+one-time $5 grant), then move to the Free plan's $5/month credit; if a month's
+usage ever exceeds it, services stop until the next month.
+
+**No separate frontend host is needed.** The React site is built into the same
+Docker image and served by the same server as the API (one URL, one port), which
+also lets shared report links show their photo previews. Hosting the frontend
+separately (Vercel, Netlify, Cloudflare Pages) would add CORS and proxy setup and
+still wait on the backend's cold start, so it gains nothing here.
 
 Not recommended for this project: **Supabase** free databases pause after a week
 of inactivity; **Koyeb**'s free instance now requires a paid subscription for new
@@ -106,20 +113,30 @@ The health check (`/api/health`) only passes once the database answers, so a wro
 
 ## 4. Render (app) + Neon (database)
 
-**Neon**
+**Neon (database)**
 
-1. Sign up at **neon.com** → create a project (pick a region near Render's, e.g.
-   Singapore for Bangladesh).
+1. Sign up at **neon.com** → create a project. Region: **AWS Asia Pacific
+   (Singapore)**, the closest to Bangladesh and the same region as Render's.
 2. **Connect** → copy the connection string. It ends in `?sslmode=require` — keep that.
 
-**Render**
+**Render (app — frontend and API together)**
 
-1. **render.com** → **New** → **Web Service** → connect this GitHub repo.
-2. Language/runtime: **Docker**. Instance type: **Free**.
-3. **Environment**: add `DATABASE_URL` (the Neon string), `JWT_SECRET`,
-   `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `APP_URL` and any optional ones.
-4. **Advanced** → Health Check Path: `/api/health`.
-5. **Create Web Service**. The first build takes a few minutes.
+1. **render.com** → sign in with GitHub → **New** → **Blueprint** → pick this repo.
+   Render reads `render.yaml`: a free Docker web service in Singapore.
+2. Fill in the values it asks for: `DATABASE_URL` (the Neon string), `ADMIN_EMAIL`,
+   `ADMIN_PASSWORD`, and `APP_URL` (your `https://<name>.onrender.com` address —
+   you can set it after the first deploy). `JWT_SECRET` is generated for you.
+   Leave the optional ones blank if you don't need them.
+3. **Apply**. The first build takes a few minutes; then open the `.onrender.com` URL.
+
+Without the Blueprint: **New** → **Web Service** → this repo → runtime **Docker**,
+instance type **Free**, add the same environment variables, and set **Health Check
+Path** to `/api/ping`.
+
+> **Use `/api/ping` for the health check, not `/api/health`.** Render calls the health check
+> regularly while the service is up. `/api/health` runs a database query, so Neon's
+> compute would never get to sleep and the free 100 compute-hours would run out
+> in about two weeks. `/api/ping` never touches the database.
 
 ---
 

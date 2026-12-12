@@ -1,0 +1,29 @@
+# Render Blueprint: Render → New → Blueprint → pick this repo.
+# One free web service (frontend + API in one Docker container). The database
+# is Neon (free, never expires) — paste its connection string when asked.
+services:
+  - type: web
+    name: nsu-lost-found
+    runtime: docker
+    plan: free
+    region: singapore # closest Render region to Bangladesh; create Neon in Singapore too
+    # /api/ping does not touch the database, so Render's regular health checks
+    # don't keep Neon awake (Neon's free compute only runs while it is in use).
+    healthCheckPath: /api/ping
+    envVars:
+      - key: DATABASE_URL # Neon connection string (ends in ?sslmode=require)
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL # your admin account, e.g. you@northsouth.edu
+        sync: false
+      - key: ADMIN_PASSWORD # 8+ characters
+        sync: false
+      - key: APP_URL # e.g. https://nsu-lost-found.onrender.com
+        sync: false
+      - key: VITE_GOOGLE_CLIENT_ID # optional: enables Google Sign-In
+        sync: false
+      - key: BREVO_API_KEY # optional: email notifications
+        sync: false
+      - key: EMAIL_FROM # optional: verified Brevo sender
+        sync: false
